@@ -1,8 +1,8 @@
-# Managed by `vulnetix gha setup`.
-# Re-run `vulnetix gha setup <tool>` to add a scanner; edits here are overwritten.
+# Managed by `vulnesis gha setup`.
+# Re-run `vulnesis gha setup <tool>` to add a scanner; edits here are overwritten.
 #
 # Each scanner runs independently and uploads its report as a workflow
-# artifact. The publish job then hands every artifact to Vulnetix in one go,
+# artifact. The publish job then hands every artifact to Vulnesis in one go,
 # attributed to the tool that produced it.
 
 name: Third-Party Scanners
@@ -18,7 +18,7 @@ permissions:
 jobs:
   bearer:
     name: Bearer (SAST)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run Bearer
@@ -48,7 +48,7 @@ jobs:
 
   cdxgen:
     name: cdxgen (multi-ecosystem SBOM)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node.js
@@ -79,7 +79,7 @@ jobs:
 
   detect-secrets:
     name: detect-secrets (secrets)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up uv
@@ -192,7 +192,7 @@ jobs:
 
   eslint:
     name: ESLint (JavaScript lint)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node.js
@@ -233,7 +233,7 @@ jobs:
 
   github-sbom:
     name: GitHub SBOM (SPDX)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Export the dependency graph
@@ -264,7 +264,7 @@ jobs:
 
   gitleaks:
     name: Gitleaks (Secrets)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run Gitleaks
@@ -289,7 +289,7 @@ jobs:
 
   grype:
     name: Grype (SCA)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run Grype
@@ -315,7 +315,7 @@ jobs:
 
   njsscan:
     name: njsscan (Node SAST)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up uv
@@ -352,7 +352,7 @@ jobs:
 
   noseyparker:
     name: Nosey Parker (secrets)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run Nosey Parker
@@ -385,7 +385,7 @@ jobs:
 
   opengrep:
     name: OpenGrep (SAST)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run OpenGrep
@@ -418,7 +418,7 @@ jobs:
 
   osv-scanner:
     name: OSV-Scanner (SCA)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run OSV-Scanner
@@ -439,7 +439,7 @@ jobs:
 
   retirejs:
     name: Retire.js (JavaScript SCA)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node.js
@@ -470,7 +470,7 @@ jobs:
 
   scancode:
     name: ScanCode Toolkit (license SBOM)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up uv
@@ -527,7 +527,7 @@ jobs:
 
   semgrep:
     name: Semgrep (SAST)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up uv
@@ -556,7 +556,7 @@ jobs:
 
   stylelint:
     name: Stylelint (CSS lint)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node.js
@@ -592,7 +592,7 @@ jobs:
 
   syft:
     name: Syft (CycloneDX SBOM)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Generate CycloneDX SBOM
@@ -613,7 +613,7 @@ jobs:
 
   trivy-fs:
     name: Trivy (filesystem CDX + SARIF)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Trivy filesystem (CycloneDX)
@@ -644,7 +644,7 @@ jobs:
 
   trufflehog:
     name: TruffleHog (secrets)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Run TruffleHog
@@ -771,7 +771,7 @@ jobs:
 
   yarn-cyclonedx:
     name: CycloneDX Yarn SBOM
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Node.js
@@ -804,7 +804,7 @@ jobs:
 
   zizmor:
     name: zizmor (GitHub Actions SAST)
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     steps:
       - uses: actions/checkout@v5
       - name: Set up uv
@@ -844,8 +844,8 @@ jobs:
           retention-days: 7
 
   publish:
-    name: Publish to Vulnetix
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    name: Publish to Vulnesis
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     needs: [bearer, cdxgen, detect-secrets, eslint, github-sbom, gitleaks, grype, njsscan, noseyparker, opengrep, osv-scanner, retirejs, scancode, semgrep, stylelint, syft, trivy-fs, trufflehog, yarn-cyclonedx, zizmor]
     if: always()
     permissions:
@@ -856,9 +856,9 @@ jobs:
       VULNETIX_API_KEY: ${{ secrets.VULNETIX_API_KEY }}
     steps:
       - uses: actions/checkout@v5
-      - name: Install Vulnetix CLI
+      - name: Install Vulnesis CLI
         run: |
-          curl -fsSL https://cli.vulnetix.com/install.sh | sh -s -- --install-dir "$HOME/.local/bin"
+          curl -fsSL https://cli.vulnes.is/install.sh | sh -s -- --install-dir "$HOME/.local/bin"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Publish scanner reports
         env:
@@ -868,4 +868,4 @@ jobs:
             echo "::warning::VULNETIX_ORG_ID and VULNETIX_API_KEY are not set for this repository, so the scanners ran but nothing was published. Add both as repository secrets."
             exit 0
           fi
-          vulnetix gha upload --org-id "$VULNETIX_ORG_ID" --json --no-banner --no-progress
+          vulnesis gha upload --org-id "$VULNETIX_ORG_ID" --json --no-banner --no-progress

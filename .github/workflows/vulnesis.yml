@@ -1,4 +1,4 @@
-name: Vulnetix Security
+name: Vulnesis Security
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 env:
-  VULNETIX_VERSION: latest
+  VULNESIS_VERSION: latest
 
 jobs:
   # A repository that has not been given the Vulnetix secrets yet is not broken;
@@ -22,7 +22,7 @@ jobs:
   # `if:`; an output from a job that CAN read them is.
   preflight:
     name: Credentials
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     outputs:
       configured: ${{ steps.check.outputs.configured }}
     steps:
@@ -42,7 +42,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: preflight
     if: needs.preflight.outputs.configured == 'true'
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     permissions:
       contents: read
     env:
@@ -54,38 +54,38 @@ jobs:
         include:
           - id: sca
             name: SCA
-            run: vulnetix sca --no-banner --no-progress --verbose
-            artifact: .vulnetix/sbom.cdx.json
+            run: vulnesis sca --no-banner --no-progress --verbose
+            artifact: .vulnesis/sbom.cdx.json
           - id: secrets
             name: Secrets
-            run: vulnetix secrets --ignore-binaries --ignore-git --no-banner --no-progress --verbose
-            artifact: .vulnetix/sast.sarif
+            run: vulnesis secrets --ignore-binaries --ignore-git --no-banner --no-progress --verbose
+            artifact: .vulnesis/sast.sarif
           - id: licenses
             name: Licenses
-            run: vulnetix license --no-banner --no-progress --verbose
-            artifact: .vulnetix/sbom.cdx.json
+            run: vulnesis license --no-banner --no-progress --verbose
+            artifact: .vulnesis/sbom.cdx.json
           - id: cbom
             name: CBOM
-            run: vulnetix cbom --no-banner --no-progress --verbose
-            artifact: .vulnetix/cbom.cdx.json
+            run: vulnesis cbom --no-banner --no-progress --verbose
+            artifact: .vulnesis/cbom.cdx.json
           - id: aibom
             name: AIBOM
-            run: vulnetix aibom --commit-scan-max 1 --no-banner --no-progress --verbose
-            artifact: .vulnetix/ai-bom.cdx.json
+            run: vulnesis aibom --commit-scan-max 1 --no-banner --no-progress --verbose
+            artifact: .vulnesis/ai-bom.cdx.json
 
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install Vulnetix CLI
+      - name: Install Vulnesis CLI
         run: |
-          curl -fsSL https://cli.vulnetix.com/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNETIX_VERSION"
+          curl -fsSL https://cli.vulnes.is/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNESIS_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Authenticate with Vulnetix
-        run: vulnetix auth login --noninteractive --store project --no-banner --no-progress --verbose
+      - name: Authenticate with Vulnesis
+        run: vulnesis auth login --noninteractive --store project --no-banner --no-progress --verbose
 
-      - name: Verify Vulnetix authentication
-        run: vulnetix auth verify --no-banner --no-progress --verbose
+      - name: Verify Vulnesis authentication
+        run: vulnesis auth verify --no-banner --no-progress --verbose
 
       - name: Run ${{ matrix.name }}
         continue-on-error: true
@@ -102,7 +102,7 @@ jobs:
 
   publish:
     name: Publish
-    runs-on: [self-hosted, Linux, X64, vulnetix-local]
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
     needs: analyze
     permissions:
       contents: read
@@ -114,18 +114,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install Vulnetix CLI
+      - name: Install Vulnesis CLI
         run: |
-          curl -fsSL https://cli.vulnetix.com/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNETIX_VERSION"
+          curl -fsSL https://cli.vulnes.is/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNESIS_VERSION"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Authenticate with Vulnetix
-        run: vulnetix auth login --noninteractive --store project --no-banner --no-progress --verbose
+      - name: Authenticate with Vulnesis
+        run: vulnesis auth login --noninteractive --store project --no-banner --no-progress --verbose
 
-      - name: Upload all artifacts to Vulnetix
+      - name: Upload all artifacts to Vulnesis
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: vulnetix gha upload --org-id "$VULNETIX_ORG_ID" --json --no-banner --no-progress --verbose
+        run: vulnesis gha upload --org-id "$VULNETIX_ORG_ID" --json --no-banner --no-progress --verbose
 
   publish-tea:
     name: TEA
@@ -140,7 +140,26 @@ jobs:
     # this job would run against a repository that has none and fail on exactly
     # the error the preflight exists to report cleanly.
     if: ${{ !cancelled() && needs.preflight.outputs.configured == 'true' }}
-    uses: Vulnetix/cli/.github/workflows/tea-release.yml@tea-release-v1
-    with:
-      visibility: public
-    secrets: inherit
+    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v8.0.2
+        continue-on-error: true
+        with:
+          pattern: "{sca,cbom,aibom}"
+          merge-multiple: true
+          path: boms
+      - uses: Vulnesis/cli/tea-release@v0.1.0
+        with:
+          org-id: ${{ secrets.VULNETIX_ORG_ID }}
+          api-key: ${{ secrets.VULNETIX_API_KEY }}
+          tea-files: "boms/*.cdx.json"
+          tea-auto-version: true
+          tea-checksums-from-release: true
+          fail-on-findings: false
+          tea-visibility: public
