@@ -118,7 +118,7 @@ export const useRoadmapStore = defineStore('roadmap', {
             // Simple user identifier stored in localStorage (in a real app, use auth)
             let userIdentifier = localStorage.getItem('userIdentifier');
             if (!userIdentifier) {
-                userIdentifier = `user_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+                userIdentifier = `user_${crypto.randomUUID()}`;
                 localStorage.setItem('userIdentifier', userIdentifier);
             }
 
