@@ -1,151 +1,235 @@
+# Managed by `vulnesis gha init`. Edit .vulnesis/workflow.yaml and re-run it.
 name: Vulnesis Security
 
 on:
   push:
-  # A release cut from a tag that already existed produces no push event, so
-  # the tag-push trigger above does not cover it.
+    branches: [main]
+  pull_request:
+    branches: [main]
   release:
     types: [published]
   workflow_dispatch:
 
-env:
-  VULNESIS_VERSION: latest
+permissions:
+  contents: read
 
 jobs:
-  # A repository that has not been given the Vulnetix secrets yet is not broken;
-  # it simply has nowhere to publish. Without this gate every job in the matrix
-  # fails on "missing ApiKey or org for noninteractive login", so the repository
-  # carries a permanent red X on every push that names no secret and tells
-  # nobody what to do about it.
-  #
-  # The check is its own job because `secrets` is not available in a job-level
-  # `if:`; an output from a job that CAN read them is.
-  preflight:
-    name: Credentials
-    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
-    outputs:
-      configured: ${{ steps.check.outputs.configured }}
-    steps:
-      - id: check
-        env:
-          VULNETIX_ORG_ID: ${{ secrets.VULNETIX_ORG_ID }}
-          VULNETIX_API_KEY: ${{ secrets.VULNETIX_API_KEY }}
-        run: |
-          if [ -n "${VULNETIX_ORG_ID:-}" ] && [ -n "${VULNETIX_API_KEY:-}" ]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::VULNETIX_ORG_ID and VULNETIX_API_KEY are not set for this repository, so the scan was skipped. Add both as repository secrets."
-          fi
-
-  analyze:
-    name: ${{ matrix.name }}
-    needs: preflight
-    if: needs.preflight.outputs.configured == 'true'
-    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+  secrets:
+    name: Secrets
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
     permissions:
       contents: read
-    env:
-      VULNETIX_ORG_ID: ${{ secrets.VULNETIX_ORG_ID }}
-      VULNETIX_API_KEY: ${{ secrets.VULNETIX_API_KEY }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - id: sca
-            name: SCA
-            run: vulnesis sca --no-banner --no-progress --verbose
-            artifact: .vulnesis/sbom.cdx.json
-          - id: secrets
-            name: Secrets
-            run: vulnesis secrets --ignore-binaries --ignore-git --no-banner --no-progress --verbose
-            artifact: .vulnesis/sast.sarif
-          - id: licenses
-            name: Licenses
-            run: vulnesis license --no-banner --no-progress --verbose
-            artifact: .vulnesis/sbom.cdx.json
-          - id: cbom
-            name: CBOM
-            run: vulnesis cbom --no-banner --no-progress --verbose
-            artifact: .vulnesis/cbom.cdx.json
-          - id: aibom
-            name: AIBOM
-            run: vulnesis aibom --commit-scan-max 1 --no-banner --no-progress --verbose
-            artifact: .vulnesis/ai-bom.cdx.json
-
+      security-events: write
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
-
-      - name: Install Vulnesis CLI
-        run: |
-          curl -fsSL https://cli.vulnes.is/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNESIS_VERSION"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Authenticate with Vulnesis
-        run: vulnesis auth login --noninteractive --store project --no-banner --no-progress --verbose
-
-      - name: Verify Vulnesis authentication
-        run: vulnesis auth verify --no-banner --no-progress --verbose
-
-      - name: Run ${{ matrix.name }}
-        continue-on-error: true
-        run: |
-          ${{ matrix.run }}
-
-      - name: Upload ${{ matrix.name }} artifact
-        uses: actions/upload-artifact@v6
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/secrets@v0.2.11
         with:
-          name: ${{ matrix.id }}
-          path: ${{ matrix.artifact }}
-          if-no-files-found: warn
-          retention-days: 7
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          extra-args: |
+            --ignore-binaries
+            --ignore-git
+          artifact-name: secrets
+          fail-on-findings: false
+          rules: |
+            Vulnesis/community-rules
+            Vulnesis/opa-fugue-regula
+            Vulnesis/opa-checkmarx-kics
+            Vulnesis/opa-cds-aws-tf
+            Vulnesis/opa-cigna-tf
+            Vulnesis/opa-aquasecurity-trivy
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  sast-javascript:
+    name: SAST javascript
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    permissions:
+      contents: read
+      security-events: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sast/javascript@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sast-javascript
+          fail-on-findings: false
+          rules: |
+            Vulnesis/community-rules
+            Vulnesis/opa-fugue-regula
+            Vulnesis/opa-checkmarx-kics
+            Vulnesis/opa-cds-aws-tf
+            Vulnesis/opa-cigna-tf
+            Vulnesis/opa-aquasecurity-trivy
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+      - uses: Vulnesis/cli/sast@v0.2.11
+        if: ${{ !cancelled() }}
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          not-language: javascript
+          artifact-name: sast-javascript-rest
+          fail-on-findings: false
+          rules: |
+            Vulnesis/community-rules
+            Vulnesis/opa-fugue-regula
+            Vulnesis/opa-checkmarx-kics
+            Vulnesis/opa-cds-aws-tf
+            Vulnesis/opa-cigna-tf
+            Vulnesis/opa-aquasecurity-trivy
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  sca-yarn:
+    name: SCA yarn
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    permissions:
+      contents: read
+      security-events: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sca/yarn@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sca-yarn
+          fail-on-findings: false
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+      - uses: Vulnesis/cli/sca@v0.2.11
+        if: ${{ !cancelled() }}
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          not-package-manager: yarn
+          artifact-name: sca-yarn-rest
+          fail-on-findings: false
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  license:
+    name: License
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    permissions:
+      contents: read
+      security-events: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/license@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: license
+          fail-on-findings: false
+          github-code-scanning: ${{ github.event_name == 'push' }}
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  cbom:
+    name: CBOM
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/cbom@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: cbom
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+
+  aibom:
+    name: AIBOM
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/aibom@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: aibom
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          extra-args: |
+            --commit-scan-max
+            1
+
+  analyze:
+    name: Analyze
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: Vulnesis/cli/analyze@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: analyze
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          extra-args: ${{ github.event_name == 'pull_request' && '--no-forge' || github.event_name != 'workflow_dispatch' && '--forge-window-days=7' || '' }}
+
+  sbom:
+    name: SBOM
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/sbom@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          artifact-name: sca
+          fail-on-findings: false
+          github-token: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          dependency-graph: ${{ github.event_name == 'push' }}
+          attest: ${{ github.event_name == 'push' }}
 
   publish:
     name: Publish
-    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
-    needs: analyze
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    if: ${{ !cancelled() }}
+    needs: [secrets, sast-javascript, sca-yarn, license, cbom, aibom, analyze, sbom]
     permissions:
       contents: read
       actions: read
-    env:
-      VULNETIX_ORG_ID: ${{ secrets.VULNETIX_ORG_ID }}
-      VULNETIX_API_KEY: ${{ secrets.VULNETIX_API_KEY }}
-
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: Vulnesis/cli/gha-upload@v0.2.11
+        with:
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
+          fail-on-findings: false
 
-      - name: Install Vulnesis CLI
-        run: |
-          curl -fsSL https://cli.vulnes.is/install.sh | sh -s -- --install-dir "$HOME/.local/bin" --version "$VULNESIS_VERSION"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Authenticate with Vulnesis
-        run: vulnesis auth login --noninteractive --store project --no-banner --no-progress --verbose
-
-      - name: Upload all artifacts to Vulnesis
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: vulnesis gha upload --org-id "$VULNETIX_ORG_ID" --json --no-banner --no-progress --verbose
-
-  publish-tea:
+  tea:
     name: TEA
-    needs: [preflight, analyze]
-    # `needs` alone would skip this whenever any one of the scanner legs fails
-    # or is cancelled. The design publishes whatever evidence exists, so a
-    # partial scan must still publish. `!cancelled()` still stops it when the
-    # whole run is cancelled.
-    #
-    # The preflight condition is separate and not optional: `!cancelled()` is
-    # true when `analyze` was SKIPPED for want of credentials, so without it
-    # this job would run against a repository that has none and fail on exactly
-    # the error the preflight exists to report cleanly.
-    if: ${{ !cancelled() && needs.preflight.outputs.configured == 'true' }}
-    runs-on: [self-hosted, Linux, X64, vulnesis-cf]
+    runs-on: ${{ github.event_name == 'pull_request' && fromJSON('["ubuntu-latest"]') || fromJSON('["self-hosted","Linux","X64","vulnesis-cf"]') }}
+    if: ${{ !cancelled() }}
+    needs: [cbom, aibom, sbom]
     permissions:
       contents: read
       actions: read
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
       - uses: actions/download-artifact@v8.0.2
@@ -154,10 +238,10 @@ jobs:
           pattern: "{sca,cbom,aibom}"
           merge-multiple: true
           path: boms
-      - uses: Vulnesis/cli/tea-release@v0.1.0
+      - uses: Vulnesis/cli/tea-release@v0.2.11
         with:
-          org-id: ${{ secrets.VULNETIX_ORG_ID }}
-          api-key: ${{ secrets.VULNETIX_API_KEY }}
+          org-id: ${{ secrets.VULNESIS_ORG_ID }}
+          api-key: ${{ secrets.VULNESIS_API_KEY }}
           tea-files: "boms/*.cdx.json"
           tea-auto-version: true
           tea-checksums-from-release: true
