@@ -19,7 +19,7 @@
 	},
 	"dependencies": {
 		"@mdi/font": "^7.4.47",
-		"papaparse": "^5.5.2",
+		"papaparse": "^5.7.1",
 		"pinia": "^3.0.1",
 		"sass-embedded": "^1.87.0",
 		"uuid": "^11.1.0",
